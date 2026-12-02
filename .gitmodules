@@ -1,0 +1,11 @@
+[submodule ".agent/skills/projects/AIRecommendationTest"]
+	path = .agent/skills/projects/AIRecommendationTest
+	url = https://github.com/hihikyakya/AIRecommendationTest.git
+
+[submodule ".agent/skills/projects/AIRecommendationCOL_SYS"]
+	path = .agent/skills/projects/AIRecommendationCOL_SYS
+	url = https://github.com/hihikyakya/AIRecommandationCOL_SYS.git
+
+[submodule ".agent/skills/projects/AIRecommendationSYS"]
+	path = .agent/skills/projects/AIRecommendationSYS
+	url = https://github.com/hihikyakya/AIRecommendationSYS.git
