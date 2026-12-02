@@ -1,4 +1,5 @@
-- 데이터셋 파싱 방법은 ./.agent/skills/추천시스템_레포트_과제.md를 참고
+- 데이터셋은 이미 다운로드해서 ./resources/dataset안에 넣어뒀다고 가정함. (MovieLens 1M 데이터셋)
+    - 데이터셋 파싱 방법은 ./.agent/skills/추천시스템_레포트_과제.md를 참고
 
 - skill은 SKILLS.md대신 ./.agent/skills/내의 md 파일들 참고
     - ./.agent/skills/AI추천시스템 초안.md의 제약조건들을 명심하기.
