@@ -1,10 +1,18 @@
+from pathlib import Path
 from typing import Any
 import pandas as pd
 
-from ..utils.util_P1 import compare_mf_parameters, compute_rating_matrix_stats
+from ..utils.util_P1 import (
+    compare_mf_parameters,
+    compute_rating_matrix_stats,
+    plot_parameter_comparison,
+)
 
 
-def solve(df_problem: pd.DataFrame) -> dict[str, Any]:
+def solve(
+    df_problem: pd.DataFrame,
+    output_dir: Path | str | None = None,
+) -> dict[str, Any]:
     """문제 1: 학습 데이터의 평점 행렬 통계와 d별 MF 파라미터 수를 비교·출력합니다."""
     print("=" * 72)
     print("문제 1. 평점 행렬과 파라미터 수")
@@ -66,6 +74,8 @@ def solve(df_problem: pd.DataFrame) -> dict[str, Any]:
             f"3. {over_str}에서는 파라미터 수가 관측 쌍 수({stats['n_unique_pairs']:,})를 넘어서므로\n"
             "   적절한 L2 정규화(λ)가 없으면 과적합(overfitting) 위험이 커집니다."
         )
+    plot_path = plot_parameter_comparison(stats, param_df, output_dir=output_dir)
+    print(f"\n[시각화 저장 완료] {plot_path}")
     print("-" * 72)
 
-    return {"stats": stats, "param_df": param_df}
+    return {"stats": stats, "param_df": param_df, "plot_path": plot_path}

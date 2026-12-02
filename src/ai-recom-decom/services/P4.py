@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Literal
 import numpy as np
 import pandas as pd
@@ -8,6 +9,8 @@ from ..utils.util_P4 import (
     compare_models,
     find_top_similar_movies,
     generate_orthogonal_matrix,
+    plot_rotation_and_seed_comparison,
+    plot_top5_dot_products,
     rotate_latent_factors,
 )
 
@@ -41,6 +44,7 @@ def solve(
     split: Literal["train", "test"] = "train",
     alt_seed: int = 123,
     rot_seed: int = 99,
+    output_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """문제 4: 최적 ALS 모델의 잠재공간 탐색, 직교 회전 불변성, seed 변경 비교를 수행합니다."""
     print("=" * 72)
@@ -132,6 +136,22 @@ def solve(
         "   따라서 테스트 RMSE와 예측 평점은 매우 유사하지만 정확히 동일하지 않으며,\n"
         "   잠재 좌표는 축 회전뿐 아니라 Procrustes 정렬 후에도 약간의 차이를 보입니다."
     )
+    top5_plot_path = plot_top5_dot_products(
+        top5_results=top5_results,
+        title_map=title_map,
+        output_dir=output_dir,
+    )
+    cmp_plot_path = plot_rotation_and_seed_comparison(
+        base_model=best_model,
+        rotated_model=rotated_model,
+        retrained_model=retrained_model,
+        eval_df=test_df,
+        rot_cmp=rot_cmp,
+        seed_cmp=seed_cmp,
+        output_dir=output_dir,
+    )
+    print(f"\n[시각화 저장 완료] {top5_plot_path}")
+    print(f"[시각화 저장 완료] {cmp_plot_path}")
     print("-" * 72)
 
     return {
@@ -140,4 +160,5 @@ def solve(
         "seed_comparison": seed_cmp,
         "rotated_model": rotated_model,
         "retrained_model": retrained_model,
+        "plot_paths": [top5_plot_path, cmp_plot_path],
     }

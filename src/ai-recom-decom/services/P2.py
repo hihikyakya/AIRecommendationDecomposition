@@ -1,9 +1,10 @@
+from pathlib import Path
 from typing import Any, Literal
 import pandas as pd
 
 from .parser import split_eval_data
 from ..utils.mf_common import fit_bias_baseline, predict_bias_baseline, rmse
-from ..utils.util_P2 import train as train_sgd, test as test_sgd
+from ..utils.util_P2 import plot_sgd_vs_baseline, train as train_sgd, test as test_sgd
 
 
 def solve(
@@ -14,6 +15,7 @@ def solve(
     reg: float = 0.05,
     n_epochs: int = 15,
     seed: int = 42,
+    output_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """문제 2: SGD로 MF를 학습하고 epoch별 학습·테스트 RMSE를 편향 베이스라인과 비교합니다."""
     print("=" * 72)
@@ -86,6 +88,13 @@ def solve(
         "3. 이는 전역·유저·아이템 평균 편향(선형 항)으로 설명되지 않는 유저-아이템 간\n"
         "   세부 취향 상호작용(p_u^T q_i)을 잠재 요인이 효과적으로 포착함을 보여줍니다."
     )
+    plot_path = plot_sgd_vs_baseline(
+        history_df=history_df,
+        baseline_train_rmse=base_train_rmse,
+        baseline_test_rmse=base_test_rmse,
+        output_dir=output_dir,
+    )
+    print(f"\n[시각화 저장 완료] {plot_path}")
     print("-" * 72)
 
     return {
@@ -95,4 +104,5 @@ def solve(
         "baseline_train_rmse": base_train_rmse,
         "baseline_test_rmse": base_test_rmse,
         "final_test_rmse": final_eval["rmse"],
+        "plot_path": plot_path,
     }

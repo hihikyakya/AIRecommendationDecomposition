@@ -1,4 +1,6 @@
+from pathlib import Path
 from typing import Any
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -10,6 +12,7 @@ from .mf_common import (
     rmse,
     mae,
 )
+from .plot_utils import configure_plot_style, save_figure
 
 
 def train(
@@ -125,3 +128,80 @@ def test(model: dict[str, Any], eval_df: pd.DataFrame) -> dict[str, Any]:
         "mae": mae(y_true, predictions),
         "predictions": predictions,
     }
+
+
+def plot_sgd_vs_baseline(
+    history_df: pd.DataFrame,
+    baseline_train_rmse: float,
+    baseline_test_rmse: float,
+    output_dir: Path | str | None = None,
+) -> Path:
+    """SGD MF의 epoch별 학습·테스트 RMSE 추이를 편향 베이스라인과 비교한 그래프를 저장합니다."""
+    configure_plot_style()
+    fig, ax = plt.subplots(figsize=(9.5, 5.2))
+
+    epochs = history_df["epoch"]
+    ax.plot(
+        epochs,
+        history_df["train_rmse"],
+        marker="o",
+        linewidth=2.2,
+        color="#4C72B0",
+        label="SGD MF Train RMSE",
+    )
+    if "test_rmse" in history_df.columns:
+        ax.plot(
+            epochs,
+            history_df["test_rmse"],
+            marker="s",
+            linewidth=2.2,
+            color="#DD8452",
+            label="SGD MF Test RMSE",
+        )
+
+    ax.axhline(
+        baseline_train_rmse,
+        color="#4C72B0",
+        linestyle="--",
+        linewidth=1.5,
+        alpha=0.8,
+        label=f"Baseline Train RMSE ({baseline_train_rmse:.4f})",
+    )
+    ax.axhline(
+        baseline_test_rmse,
+        color="#C44E52",
+        linestyle="--",
+        linewidth=1.8,
+        label=f"Baseline Test RMSE ({baseline_test_rmse:.4f})",
+    )
+
+    if "test_rmse" in history_df.columns:
+        better = history_df[history_df["test_rmse"] < baseline_test_rmse]
+        if len(better) > 0:
+            first_row = better.iloc[0]
+            ax.annotate(
+                f"Epoch {int(first_row['epoch'])} 역전\n({first_row['test_rmse']:.4f})",
+                xy=(first_row["epoch"], first_row["test_rmse"]),
+                xytext=(first_row["epoch"] + 0.8, first_row["test_rmse"] + 0.012),
+                arrowprops={"arrowstyle": "->", "color": "#555555", "lw": 1.1},
+                fontsize=9,
+                fontweight="bold",
+            )
+        last_row = history_df.iloc[-1]
+        ax.annotate(
+            f"최종 {last_row['test_rmse']:.4f}",
+            xy=(last_row["epoch"], last_row["test_rmse"]),
+            xytext=(last_row["epoch"] - 1.6, last_row["test_rmse"] - 0.015),
+            arrowprops={"arrowstyle": "->", "color": "#DD8452", "lw": 1.1},
+            fontsize=9,
+            fontweight="bold",
+            color="#B85D19",
+        )
+
+    ax.set_xticks(epochs)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("RMSE")
+    ax.set_title("SGD MF Epoch별 학습·테스트 RMSE vs 편향 베이스라인 (η=0.01, λ=0.05)", fontweight="bold")
+    ax.legend(loc="upper right", fontsize=9)
+
+    return save_figure(fig, "p2_sgd_vs_baseline.png", output_dir)

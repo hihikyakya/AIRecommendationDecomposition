@@ -1,8 +1,13 @@
+from pathlib import Path
 from typing import Any, Literal, Sequence
 import pandas as pd
 
 from .parser import split_eval_data
-from ..utils.util_P3 import test as test_als, train as train_als
+from ..utils.util_P3 import (
+    plot_als_grid_heatmaps,
+    test as test_als,
+    train as train_als,
+)
 
 
 def solve(
@@ -12,6 +17,7 @@ def solve(
     reg_values: Sequence[float] = (1.0, 10.0, 100.0),
     n_iters: int = 10,
     seed: int = 42,
+    output_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """문제 3: ALS로 d ∈ {2, 10, 50}, λ ∈ {1, 10, 100} (10회 반복) 9개 조합을 비교합니다."""
     print("=" * 72)
@@ -95,6 +101,13 @@ def solve(
         f"3. 균형점: d={best_d}, λ={best_lam:g} 조합이 테스트 RMSE {best_config['test_rmse']:.4f}로\n"
         f"   {len(results_df)}개 조합 중 가장 우수한 일반화 성능을 보입니다."
     )
+    plot_path = plot_als_grid_heatmaps(
+        train_pivot=train_pivot,
+        test_pivot=test_pivot,
+        best_config=best_config,
+        output_dir=output_dir,
+    )
+    print(f"\n[시각화 저장 완료] {plot_path}")
     print("-" * 72)
 
     return {
@@ -103,4 +116,5 @@ def solve(
         "test_pivot": test_pivot,
         "best_model": best_model,
         "best_config": best_config,
+        "plot_path": plot_path,
     }

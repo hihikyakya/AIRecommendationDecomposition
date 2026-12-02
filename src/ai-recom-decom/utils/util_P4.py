@@ -1,8 +1,11 @@
+from pathlib import Path
 from typing import Any, Sequence
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from .mf_common import predict_mf, rmse
+from .plot_utils import configure_plot_style, save_figure
 
 
 def find_top_similar_movies(
@@ -169,3 +172,113 @@ def compare_models(
         "sample_coords": sample_coords,
         "top5_overlap": top5_overlap,
     }
+
+
+def plot_top5_dot_products(
+    top5_results: dict[int, pd.DataFrame],
+    title_map: dict[int, str],
+    output_dir: Path | str | None = None,
+) -> Path:
+    """대상 영화 3편별 잠재 벡터 내적 Top-5 영화 막대그래프를 저장합니다."""
+    configure_plot_style()
+    n_targets = len(top5_results)
+    fig, axes = plt.subplots(n_targets, 1, figsize=(10.5, 3.2 * n_targets))
+    if n_targets == 1:
+        axes = [axes]
+
+    colors = ["#4C72B0", "#55A868", "#8172B3"]
+    for ax, (idx, (mid, df_top)), color in zip(axes, enumerate(top5_results.items()), colors):
+        df_plot = df_top.sort_values("dot_product", ascending=True)
+        labels = [f"[{int(r['movie_id'])}] {r['title']}" for _, r in df_plot.iterrows()]
+        vals = df_plot["dot_product"].to_numpy()
+        bars = ax.barh(labels, vals, color=color, alpha=0.9)
+        ax.set_title(f"movie_id {mid}: {title_map.get(mid, '')} — 내적 Top-{len(df_plot)}", fontweight="bold")
+        ax.set_xlabel("잠재 벡터 내적 (q_target · q_i)")
+
+        min_v, max_v = float(vals.min()), float(vals.max())
+        pad = max((max_v - min_v) * 0.2, abs(max_v) * 0.15, 0.3)
+        left = min(0.0, min_v - pad)
+        right = max(0.0, max_v + pad)
+        ax.set_xlim(left, right)
+        for bar, val in zip(bars, vals):
+            offset = pad * 0.08 if val >= 0 else -pad * 0.08
+            ha = "left" if val >= 0 else "right"
+            ax.text(val + offset, bar.get_y() + bar.get_height() / 2, f"{val:.3f}", va="center", ha=ha, fontsize=9)
+
+    fig.suptitle("ALS 최적 모델 기준 대상 영화별 잠재 벡터 내적 Top-5", fontweight="bold", y=1.01)
+    return save_figure(fig, "p4_top5_dot_products.png", output_dir)
+
+
+def plot_rotation_and_seed_comparison(
+    base_model: dict[str, Any],
+    rotated_model: dict[str, Any],
+    retrained_model: dict[str, Any],
+    eval_df: pd.DataFrame,
+    rot_cmp: dict[str, Any],
+    seed_cmp: dict[str, Any],
+    output_dir: Path | str | None = None,
+    sample_size: int = 4000,
+) -> Path:
+    """직교 회전과 Seed 변경 재학습에 따른 예측 평점·잠재 좌표 변화를 비교한 그래프를 저장합니다."""
+    configure_plot_style()
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.8))
+
+    pred_base = predict_mf(base_model, eval_df)
+    pred_rot = predict_mf(rotated_model, eval_df)
+    pred_seed = predict_mf(retrained_model, eval_df)
+
+    if len(pred_base) > sample_size:
+        rng = np.random.default_rng(42)
+        idx = rng.choice(len(pred_base), size=sample_size, replace=False)
+    else:
+        idx = np.arange(len(pred_base))
+
+    lo = float(min(pred_base[idx].min(), pred_rot[idx].min(), pred_seed[idx].min()))
+    hi = float(max(pred_base[idx].max(), pred_rot[idx].max(), pred_seed[idx].max()))
+
+    # 패널 1: 직교 회전 예측 평점 산점도
+    axes[0].scatter(pred_base[idx], pred_rot[idx], s=8, alpha=0.45, color="#4C72B0")
+    axes[0].plot([lo, hi], [lo, hi], "r--", linewidth=1.5, label="y = x")
+    axes[0].set_title(
+        f"직교 회전 (PU, QU) 예측 평점\n(max |Δ|={rot_cmp['pred_max_abs_diff']:.1e}, r={rot_cmp['pred_corr']:.6f})",
+        fontweight="bold",
+        fontsize=10.5,
+    )
+    axes[0].set_xlabel("원본 모델 예측 평점")
+    axes[0].set_ylabel("직교 회전 모델 예측 평점")
+    axes[0].legend(loc="upper left", fontsize=8.5)
+
+    # 패널 2: Seed 변경 재학습 예측 평점 산점도
+    axes[1].scatter(pred_base[idx], pred_seed[idx], s=8, alpha=0.35, color="#DD8452")
+    axes[1].plot([lo, hi], [lo, hi], "r--", linewidth=1.5, label="y = x")
+    axes[1].set_title(
+        f"Seed 변경 (seed={retrained_model['seed']}) 예측 평점\n(RMSE Δ={seed_cmp['pred_rmse_diff']:.4f}, r={seed_cmp['pred_corr']:.4f})",
+        fontweight="bold",
+        fontsize=10.5,
+    )
+    axes[1].set_xlabel("기준 모델 예측 평점")
+    axes[1].set_ylabel("재학습 모델 예측 평점")
+    axes[1].legend(loc="upper left", fontsize=8.5)
+
+    # 패널 3: 예측 차이 vs 잠재 좌표 변화 비교 막대그래프
+    metric_names = ["예측 평점\nRMSE 차이", "잠재행렬 Q\n상대 변화율", "Procrustes\n정렬 잔차"]
+    rot_vals = [rot_cmp["pred_rmse_diff"], rot_cmp["Q_rel_diff"], rot_cmp["Q_procrustes_rel_error"]]
+    seed_vals = [seed_cmp["pred_rmse_diff"], seed_cmp["Q_rel_diff"], seed_cmp["Q_procrustes_rel_error"]]
+    x = np.arange(len(metric_names))
+    w = 0.35
+
+    b1 = axes[2].bar(x - w / 2, rot_vals, width=w, label="직교 회전 (PU, QU)", color="#4C72B0")
+    b2 = axes[2].bar(x + w / 2, seed_vals, width=w, label=f"Seed 변경 (seed={retrained_model['seed']})", color="#DD8452")
+    axes[2].set_xticks(x)
+    axes[2].set_xticklabels(metric_names)
+    axes[2].set_ylabel("차이 / 상대 오차")
+    axes[2].set_title("예측 평점 불변성 vs 잠재 좌표 변화", fontweight="bold", fontsize=10.5)
+    axes[2].set_ylim(0, max(max(rot_vals), max(seed_vals)) * 1.22)
+    axes[2].legend(loc="upper right", fontsize=8.5)
+
+    for bar in list(b1) + list(b2):
+        h = bar.get_height()
+        label = f"{h:.1e}" if 0 < h < 1e-4 else f"{h:.4f}"
+        axes[2].text(bar.get_x() + bar.get_width() / 2, h + 0.02, label, ha="center", va="bottom", fontsize=8)
+
+    return save_figure(fig, "p4_rotation_vs_seed.png", output_dir)

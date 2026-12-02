@@ -12,7 +12,7 @@ if __package__ in (None, ""):
     __package__ = "ai-recom-decom"
 
 from .services import P1, P2, P3, P4
-from .services.parser import parse_data, parse_movies
+from .services.parser import parse_eval, parse_movies
 
 
 def main(
@@ -20,7 +20,7 @@ def main(
     df_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """추천시스템 행렬분해 레포트 과제(문제 1~4) 전체 파이프라인을 실행합니다."""
-    df_problem = parse_data(df_path)
+    df_problem = parse_eval(df_path)
     movies_df = parse_movies(eval_path=df_path)
 
     p1_res = P1.solve(df_problem)

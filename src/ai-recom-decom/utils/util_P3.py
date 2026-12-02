@@ -1,6 +1,10 @@
+from pathlib import Path
 from typing import Any
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
 import numpy as np
 import pandas as pd
+import seaborn as sns
 
 from .mf_common import (
     build_id_mappings,
@@ -9,6 +13,7 @@ from .mf_common import (
     predict_mf,
     rmse,
 )
+from .plot_utils import configure_plot_style, save_figure
 
 
 def _build_csr_groups(
@@ -124,3 +129,71 @@ def test(model: dict[str, Any], eval_df: pd.DataFrame) -> dict[str, Any]:
         "mae": mae(y_true, predictions),
         "predictions": predictions,
     }
+
+
+def plot_als_grid_heatmaps(
+    train_pivot: pd.DataFrame,
+    test_pivot: pd.DataFrame,
+    best_config: dict[str, Any],
+    output_dir: Path | str | None = None,
+) -> Path:
+    """ALS (d, λ) 조합별 학습·테스트 RMSE 히트맵을 저장합니다."""
+    configure_plot_style()
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+
+    vmin = float(min(train_pivot.to_numpy().min(), test_pivot.to_numpy().min()))
+    vmax = float(max(train_pivot.to_numpy().max(), test_pivot.to_numpy().max()))
+
+    train_fmt = train_pivot.copy()
+    test_fmt = test_pivot.copy()
+    train_fmt.columns = [f"λ={c:g}" for c in train_fmt.columns]
+    test_fmt.columns = [f"λ={c:g}" for c in test_fmt.columns]
+    train_fmt.index = [f"d={int(r)}" for r in train_fmt.index]
+    test_fmt.index = [f"d={int(r)}" for r in test_fmt.index]
+
+    sns.heatmap(
+        train_fmt,
+        ax=axes[0],
+        annot=True,
+        fmt=".4f",
+        cmap="YlGnBu",
+        vmin=vmin,
+        vmax=vmax,
+        linewidths=0.8,
+        cbar_kws={"label": "RMSE"},
+    )
+    axes[0].set_title("ALS Train RMSE (d × λ)", fontweight="bold")
+    axes[0].set_xlabel("정규화 계수 (λ)")
+    axes[0].set_ylabel("잠재 차원 (d)")
+
+    sns.heatmap(
+        test_fmt,
+        ax=axes[1],
+        annot=True,
+        fmt=".4f",
+        cmap="YlGnBu",
+        vmin=vmin,
+        vmax=vmax,
+        linewidths=0.8,
+        cbar_kws={"label": "RMSE"},
+    )
+    axes[1].set_title("ALS Test RMSE (d × λ)", fontweight="bold")
+    axes[1].set_xlabel("정규화 계수 (λ)")
+    axes[1].set_ylabel("잠재 차원 (d)")
+
+    # 최저 테스트 RMSE 셀 강조 테두리
+    best_row_idx = list(test_pivot.index).index(best_config["d"])
+    best_col_idx = list(test_pivot.columns).index(best_config["lambda"])
+    axes[1].add_patch(
+        Rectangle(
+            (best_col_idx, best_row_idx),
+            1,
+            1,
+            fill=False,
+            edgecolor="#D62728",
+            linewidth=3.0,
+        )
+    )
+
+    fig.suptitle("ALS 잠재 차원(d)과 정규화(λ) 조합별 RMSE 비교 (10회 반복)", fontweight="bold", y=1.02)
+    return save_figure(fig, "p3_als_grid_rmse.png", output_dir)

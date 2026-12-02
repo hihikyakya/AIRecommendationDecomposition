@@ -2,32 +2,12 @@ from pathlib import Path
 from typing import Literal
 import pandas as pd
 
-
-def _resolve_dataset_path(filename: str, custom_path: Path | str | None = None) -> Path:
-    """Resolve dataset file path from an explicit path, project root, or CWD."""
-    if custom_path is not None:
-        path = Path(custom_path)
-        if not path.exists():
-            raise FileNotFoundError(f"데이터셋 파일을 찾을 수 없습니다: {path}")
-        return path
-
-    project_root = Path(__file__).resolve().parents[3]
-    candidates = [
-        project_root / "resources" / "dataset" / filename,
-        Path.cwd() / "resources" / "dataset" / filename,
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-
-    raise FileNotFoundError(
-        f"기본 경로에서 데이터셋 파일을 찾을 수 없습니다: {filename} (탐색 경로: {candidates})"
-    )
+from ..utils.util_parser import resolve_dataset_path
 
 
-def parse_data(df_path: Path | str | None = None) -> pd.DataFrame:
+def parse_eval(df_path: Path | str | None = None) -> pd.DataFrame:
     """MovieLens 1M 평가 데이터셋(movielens_1m_eval.csv)을 로드합니다."""
-    path = _resolve_dataset_path("movielens_1m_eval.csv", df_path)
+    path = resolve_dataset_path("movielens_1m_eval.csv", df_path)
     return pd.read_csv(path)
 
 
@@ -40,7 +20,7 @@ def parse_movies(
         sibling = Path(eval_path).resolve().parent / "movielens_1m_movies.csv"
         if sibling.exists():
             movies_path = sibling
-    path = _resolve_dataset_path("movielens_1m_movies.csv", movies_path)
+    path = resolve_dataset_path("movielens_1m_movies.csv", movies_path)
     return pd.read_csv(path)
 
 

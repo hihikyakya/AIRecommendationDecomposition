@@ -1,3 +1,4 @@
+""" 자주 쓰는 모듈 묶음"""
 from typing import Any
 import numpy as np
 import pandas as pd
@@ -49,11 +50,11 @@ def fit_bias_baseline(train_df: pd.DataFrame) -> dict[str, Any]:
     """
     mu = float(train_df["rating"].mean())
     item_residuals = train_df["rating"] - mu
-    b_i = item_residuals.groupby(train_df["movie_id"]).mean()
+    b_i = item_residuals.groupby(train_df["movie_id"]).mean() # mu_user_residual
 
     train_bi = train_df["movie_id"].map(b_i).fillna(0.0)
     user_residuals = train_df["rating"] - mu - train_bi
-    b_u = user_residuals.groupby(train_df["user_id"]).mean()
+    b_u = user_residuals.groupby(train_df["user_id"]).mean() # mu_item_residual
 
     return {"mu": mu, "b_i": b_i, "b_u": b_u}
 
