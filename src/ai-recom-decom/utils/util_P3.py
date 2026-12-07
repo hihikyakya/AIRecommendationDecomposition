@@ -94,12 +94,20 @@ def train(
     b_i = np.zeros(n_items, dtype=np.float64)
     eye_d1 = np.eye(n_factors + 1, dtype=np.float64)
 
+    # jacobi 방식으로 구현
     for _ in range(n_iters):
+        # 이전 iteration의 파라미터 보존
+        b_u_old, P_old = b_u.copy(), P.copy()
+        b_i_old, Q_old = b_i.copy(), Q.copy()
+
+        # 이전 아이템 파라미터를 사용하여 사용자 갱신
         b_u, P = _als_update_entities(
-            u_ptr, u_items, u_ratings, mu, b_i, Q, reg, eye_d1
+            u_ptr, u_items, u_ratings, mu, b_i_old, Q_old, reg, eye_d1
         )
+
+        # 이전 사용자 파라미터를 사용하여 아이템 갱신
         b_i, Q = _als_update_entities(
-            i_ptr, i_users, i_ratings, mu, b_u, P, reg, eye_d1
+            i_ptr, i_users, i_ratings, mu, b_u_old, P_old, reg, eye_d1
         )
 
     return {
